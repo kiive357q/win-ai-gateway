@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "win-ai-gateway"
-version = "0.1.0"
+version = "0.2.0"
 description = "Four-tier heterogeneous local AI gateway for Windows (Intel Core Ultra NPU + iGPU/Vulkan + LAN GPU offload + on-demand embeddings + 26us security guard + live dashboard + DSH plugin)."
 readme = "README.md"
 license = { text = "MIT" }

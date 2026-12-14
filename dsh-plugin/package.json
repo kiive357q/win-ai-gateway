@@ -1,6 +1,6 @@
 {
   "name": "dsh-win-ai-gateway",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "DeepSeek Harness cockpit & local heterogeneous AI gateway plugin (NPU / iGPU / LAN GPU status, RAM & battery governor, one-click unload, /gw & /gw-unload).",
   "type": "module",
   "main": "lib/index.js",

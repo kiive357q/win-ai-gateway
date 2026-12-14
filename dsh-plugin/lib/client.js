@@ -39,7 +39,44 @@ var import_react_dom = require("react-dom");
 var import_jsx_runtime = require("react/jsx-runtime");
 var PLUGIN_ID = "dsh-win-ai-gateway";
 var TAB_KIND = "win-ai-gateway";
+var LANG_KEY = "dsh-win-ai-gateway:lang";
 var inject = ["slots"];
+var I18N = {
+  en: {
+    title: "Win-AI-Gateway",
+    refresh: "Refresh",
+    unload: "Unload L1",
+    dashboard: "Dashboard",
+    offline: "Gateway offline",
+    offlineHint: "to enable local NPU/iGPU tiers.",
+    power: "Power",
+    freeRam: "Free RAM",
+    l1Ttl: "L1 TTL",
+    requests: "Requests",
+    uptime: "Uptime"
+  },
+  zh: {
+    title: "\u672C\u5730 AI \u7F51\u5173",
+    refresh: "\u5237\u65B0",
+    unload: "\u91CA\u653E L1",
+    dashboard: "\u76D1\u63A7\u9875",
+    offline: "\u7F51\u5173\u672A\u8FD0\u884C",
+    offlineHint: "\u4EE5\u542F\u7528\u672C\u5730 NPU/\u6838\u663E/\u5C40\u57DF\u7F51\u7B97\u529B\u5206\u7EA7\u3002",
+    power: "\u7535\u6E90",
+    freeRam: "\u53EF\u7528\u5185\u5B58",
+    l1Ttl: "L1 \u9A7B\u7559",
+    requests: "\u7D2F\u8BA1\u8BF7\u6C42",
+    uptime: "\u8FD0\u884C\u65F6\u957F"
+  }
+};
+function detectLang() {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved === "en" || saved === "zh") return saved;
+  } catch {
+  }
+  return typeof navigator !== "undefined" && /^zh/i.test(navigator.language || "") ? "zh" : "en";
+}
 function makeStore() {
   let open = false;
   const ls = /* @__PURE__ */ new Set();
@@ -63,9 +100,19 @@ function BoltIcon() {
   return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", { width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.9", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", { points: "13 2 3 14 12 14 11 22 21 10 12 10 13 2" }) });
 }
 function GatewayPanel({ onClose }) {
+  const [lang, setLang] = (0, import_react.useState)(detectLang);
   const [data, setData] = (0, import_react.useState)(null);
   const [busy, setBusy] = (0, import_react.useState)(false);
   const [notice, setNotice] = (0, import_react.useState)("");
+  const t = I18N[lang] || I18N.en;
+  const toggleLang = () => {
+    const next = lang === "zh" ? "en" : "zh";
+    setLang(next);
+    try {
+      localStorage.setItem(LANG_KEY, next);
+    } catch {
+    }
+  };
   const load = (0, import_react.useCallback)(async () => {
     try {
       const r = await fetch("/win-ai-gateway-api/status");
@@ -95,29 +142,35 @@ function GatewayPanel({ onClose }) {
   };
   const h = data?.health;
   const ti = h?.tiers || {};
+  const dashUrl = `${(data?.baseUrl || "http://127.0.0.1:4000").replace(/\/+$/, "")}/dashboard`;
   return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wag-panel", children: [
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wag-head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "Win-AI-Gateway" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: t.title }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wag-actions", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: load, children: "Refresh" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "wag-danger", disabled: busy || !data?.ok, onClick: unload, children: "Unload L1" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: toggleLang, children: lang === "zh" ? "EN" : "\u4E2D\u6587" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: load, children: t.refresh }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", className: "wag-danger", disabled: busy || !data?.ok, onClick: unload, children: t.unload }),
         onClose && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: onClose, children: "\xD7" })
       ] })
     ] }),
     !data?.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { className: "wag-muted", children: [
-      "Gateway offline (",
+      t.offline,
+      " (",
       data?.baseUrl || "127.0.0.1:4000",
       "). Run ",
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "win-ai-gateway serve" }),
-      " to enable local NPU/iGPU tiers."
+      " ",
+      t.offlineHint
     ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wag-meta", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
-          "Power: ",
+          t.power,
+          ": ",
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: String(h.power_mode || "ac").toUpperCase() })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
-          "Free RAM: ",
+          t.freeRam,
+          ": ",
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("b", { children: [
             h.ram_free_gb,
             "/",
@@ -126,7 +179,8 @@ function GatewayPanel({ onClose }) {
           ] })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
-          "L1 TTL: ",
+          t.l1Ttl,
+          ": ",
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("b", { children: [
             h.l1_ttl_seconds,
             "s"
@@ -151,12 +205,21 @@ function GatewayPanel({ onClose }) {
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: ti.EMBED?.loaded ? ti.EMBED.device : "0 MB" })
         ] })
       ] }),
-      data.telemetry && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wag-muted", children: [
-        "Requests: ",
-        data.telemetry.total_requests,
-        " \xB7 Uptime: ",
-        data.telemetry.uptime_seconds,
-        "s"
+      data.telemetry && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "wag-muted", style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+          t.requests,
+          ": ",
+          data.telemetry.total_requests,
+          " \xB7 ",
+          t.uptime,
+          ": ",
+          data.telemetry.uptime_seconds,
+          "s"
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { href: dashUrl, target: "_blank", rel: "noreferrer", style: { color: "#93c5fd" }, children: [
+          t.dashboard,
+          " \u2197"
+        ] })
       ] })
     ] }),
     notice && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "wag-notice", children: notice })

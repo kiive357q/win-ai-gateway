@@ -3,7 +3,45 @@ import { createPortal } from 'react-dom';
 
 const PLUGIN_ID = 'dsh-win-ai-gateway';
 const TAB_KIND = 'win-ai-gateway';
+const LANG_KEY = 'dsh-win-ai-gateway:lang';
 export const inject = ['slots'];
+
+const I18N = {
+  en: {
+    title: 'Win-AI-Gateway',
+    refresh: 'Refresh',
+    unload: 'Unload L1',
+    dashboard: 'Dashboard',
+    offline: 'Gateway offline',
+    offlineHint: 'to enable local NPU/iGPU tiers.',
+    power: 'Power',
+    freeRam: 'Free RAM',
+    l1Ttl: 'L1 TTL',
+    requests: 'Requests',
+    uptime: 'Uptime',
+  },
+  zh: {
+    title: '本地 AI 网关',
+    refresh: '刷新',
+    unload: '释放 L1',
+    dashboard: '监控页',
+    offline: '网关未运行',
+    offlineHint: '以启用本地 NPU/核显/局域网算力分级。',
+    power: '电源',
+    freeRam: '可用内存',
+    l1Ttl: 'L1 驻留',
+    requests: '累计请求',
+    uptime: '运行时长',
+  },
+};
+
+function detectLang() {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved === 'en' || saved === 'zh') return saved;
+  } catch {}
+  return typeof navigator !== 'undefined' && /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
+}
 
 function makeStore() {
   let open = false;
@@ -25,9 +63,18 @@ function BoltIcon() {
 }
 
 function GatewayPanel({ onClose }) {
+  const [lang, setLang] = useState(detectLang);
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+
+  const t = I18N[lang] || I18N.en;
+
+  const toggleLang = () => {
+    const next = lang === 'zh' ? 'en' : 'zh';
+    setLang(next);
+    try { localStorage.setItem(LANG_KEY, next); } catch {}
+  };
 
   const load = useCallback(async () => {
     try {
@@ -61,24 +108,26 @@ function GatewayPanel({ onClose }) {
 
   const h = data?.health;
   const ti = h?.tiers || {};
+  const dashUrl = `${(data?.baseUrl || 'http://127.0.0.1:4000').replace(/\/+$/, '')}/dashboard`;
   return (
     <div className="wag-panel">
       <div className="wag-head">
-        <strong>Win-AI-Gateway</strong>
+        <strong>{t.title}</strong>
         <div className="wag-actions">
-          <button type="button" onClick={load}>Refresh</button>
-          <button type="button" className="wag-danger" disabled={busy || !data?.ok} onClick={unload}>Unload L1</button>
+          <button type="button" onClick={toggleLang}>{lang === 'zh' ? 'EN' : '中文'}</button>
+          <button type="button" onClick={load}>{t.refresh}</button>
+          <button type="button" className="wag-danger" disabled={busy || !data?.ok} onClick={unload}>{t.unload}</button>
           {onClose && <button type="button" onClick={onClose}>×</button>}
         </div>
       </div>
       {!data?.ok ? (
-        <p className="wag-muted">Gateway offline ({data?.baseUrl || '127.0.0.1:4000'}). Run <code>win-ai-gateway serve</code> to enable local NPU/iGPU tiers.</p>
+        <p className="wag-muted">{t.offline} ({data?.baseUrl || '127.0.0.1:4000'}). Run <code>win-ai-gateway serve</code> {t.offlineHint}</p>
       ) : (
         <>
           <div className="wag-meta">
-            <span>Power: <b>{String(h.power_mode || 'ac').toUpperCase()}</b></span>
-            <span>Free RAM: <b>{h.ram_free_gb}/{h.ram_total_gb} GB</b></span>
-            <span>L1 TTL: <b>{h.l1_ttl_seconds}s</b></span>
+            <span>{t.power}: <b>{String(h.power_mode || 'ac').toUpperCase()}</b></span>
+            <span>{t.freeRam}: <b>{h.ram_free_gb}/{h.ram_total_gb} GB</b></span>
+            <span>{t.l1Ttl}: <b>{h.l1_ttl_seconds}s</b></span>
           </div>
           <div className="wag-grid">
             <div className="wag-card"><small>L0 NPU</small><b>{ti.L0?.loaded ? ti.L0.active_device : 'IDLE'}</b></div>
@@ -87,7 +136,10 @@ function GatewayPanel({ onClose }) {
             <div className="wag-card"><small>Embeddings</small><b>{ti.EMBED?.loaded ? ti.EMBED.device : '0 MB'}</b></div>
           </div>
           {data.telemetry && (
-            <div className="wag-muted">Requests: {data.telemetry.total_requests} · Uptime: {data.telemetry.uptime_seconds}s</div>
+            <div className="wag-muted" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>{t.requests}: {data.telemetry.total_requests} · {t.uptime}: {data.telemetry.uptime_seconds}s</span>
+              <a href={dashUrl} target="_blank" rel="noreferrer" style={{ color: '#93c5fd' }}>{t.dashboard} ↗</a>
+            </div>
           )}
         </>
       )}

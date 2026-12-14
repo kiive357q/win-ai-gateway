@@ -204,7 +204,7 @@ def create_app(
                 t.cancel()
             active_state.close()
 
-    app = FastAPI(title="win-ai-gateway", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="win-ai-gateway", version="0.2.0", lifespan=lifespan)
 
     async def proxy_openai_chat(base_url: str, tier: str, model: str, body: dict[str, Any], headers: dict[str, str] | None = None) -> Any:
         payload = dict(body)
@@ -271,7 +271,7 @@ def create_app(
         active_state.update_system_metrics()
         return {
             "ok": True,
-            "version": "0.1.0",
+            "version": "0.2.0",
             "ov_devices": active_state.ov_devices,
             "power_mode": active_state.power_mode,
             "battery_percent": active_state.battery_percent,
@@ -408,6 +408,77 @@ def create_app(
             "x_gateway_tier": tier,
             "x_active_device": slot.active_device,
             "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}],
+        })
+
+    @app.post("/v1/completions")
+    async def text_completions(request: Request) -> Any:
+        """OpenAI legacy /v1/completions compatibility route backed by the same 4-tier router."""
+        t0 = time.perf_counter()
+        body = await request.json()
+        requested_model = str(body.get("model") or "local-npu")
+        raw_prompt = body.get("prompt", "")
+        prompt_text = "\n".join(str(x) for x in raw_prompt) if isinstance(raw_prompt, list) else str(raw_prompt)
+        if not prompt_text.strip():
+            return JSONResponse(status_code=400, content={"error": {"message": "Empty prompt"}})
+
+        if body.get("guard", False):
+            ok, reason = guard_check(prompt_text, source="completions", action="generate", audit_path=active_state.audit_log_path)
+            if not ok:
+                return JSONResponse(status_code=403, content={"error": {"message": reason, "type": "security_guard_blocked"}})
+
+        messages = [{"role": "user", "content": prompt_text}]
+        tier, resolved = route_resolve_tier(
+            requested_model,
+            cfg=active_cfg,
+            remote_online=active_state.remote_online,
+            remote_models=active_state.remote_models,
+            llama_swap_models=active_state.llama_swap_models,
+        )
+        if tier == "L0" and should_escalate_npu(messages, active_device=active_state.l0.active_device, npu_max_prompt_len=active_state.l0.npu_max_prompt_len):
+            tier = "L1_OV"
+
+        if tier in ("L2", "L1_SWAP", "L3_UPSTREAM"):
+            chat_body = {"model": resolved, "messages": messages, "max_tokens": body.get("max_tokens", 256), "temperature": body.get("temperature", 0.2)}
+            if tier == "L2" and active_state.remote_online:
+                prox = await proxy_openai_chat(active_state.remote_online["base_url"], "L2", resolved, chat_body)
+            elif tier == "L1_SWAP":
+                prox = await proxy_openai_chat(f"{active_state.llama_swap_url}/v1", "L1_SWAP", resolved, chat_body)
+            else:
+                up = active_cfg.get("l3_upstream", {})
+                if not up.get("enabled") or not up.get("base_url"):
+                    return JSONResponse(status_code=503, content={"error": {"message": "L3 upstream not configured"}})
+                api_key = os.environ.get(str(up.get("api_key_env", "")), "")
+                hdrs = {"Authorization": f"Bearer {api_key}"} if api_key else None
+                prox = await proxy_openai_chat(up["base_url"], "L3_UPSTREAM", resolved, chat_body, headers=hdrs)
+            if isinstance(prox, JSONResponse):
+                data = json.loads(prox.body.decode("utf-8"))
+                msg_text = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+                return JSONResponse(status_code=prox.status_code, content={
+                    "id": f"cmpl-{int(time.time() * 1000)}",
+                    "object": "text_completion",
+                    "created": int(time.time()),
+                    "model": requested_model,
+                    "x_gateway_tier": tier,
+                    "choices": [{"text": msg_text, "index": 0, "finish_reason": "stop"}],
+                })
+            return prox
+
+        slot = active_state.l1 if tier == "L1_OV" else active_state.l0
+        executor = active_state.l1_executor if tier == "L1_OV" else active_state.l0_executor
+        stop_strings = {"<|eot_id|>", "<|end_of_text|>"} if tier == "L1_OV" else {"<|im_end|>", "<|endoftext|>"}
+        stop_ids = {128001, 128008, 128009} if tier == "L1_OV" else {151643, 151645}
+        loop = asyncio.get_running_loop()
+        chat_payload = {"messages": messages, "max_tokens": body.get("max_tokens", 256), "temperature": body.get("temperature", 0.2)}
+        text = await loop.run_in_executor(executor, run_slot_sync, slot, chat_payload, stop_strings, stop_ids)
+        active_state.telemetry.record(endpoint="/v1/completions", tier=tier, model=requested_model, device=slot.active_device, latency_ms=(time.perf_counter() - t0) * 1000, ok=True, chars_out=len(text))
+        return JSONResponse({
+            "id": f"cmpl-{int(time.time() * 1000)}",
+            "object": "text_completion",
+            "created": int(time.time()),
+            "model": requested_model,
+            "x_gateway_tier": tier,
+            "x_active_device": slot.active_device,
+            "choices": [{"text": text, "index": 0, "finish_reason": "stop"}],
         })
 
     return app
