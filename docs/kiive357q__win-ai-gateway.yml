@@ -1,0 +1,6 @@
+url: https://github.com/kiive357q/win-ai-gateway
+name: kiive357q/win-ai-gateway
+category: model
+description:
+  en: Four-tier heterogeneous Windows local AI gateway (NPU/iGPU/LAN GPU) with battery/RAM auto-unload governor and DSH cockpit plugin.
+  zh: 面向 Windows 异构算力的四级本地 AI 网关（NPU/核显/局域网独显），支持电量内存自适应卸载与 DSH 算力驾驶舱插件。

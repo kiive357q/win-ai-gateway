@@ -1,0 +1,22 @@
+- id: llm-pi-ai
+  name: '@deepseek-ai/dsh-llm-pi-ai'
+  config:
+    providers:
+      win-ai-gateway:
+        displayName: 'Win-AI-Gateway (L0 NPU / L1 iGPU / L2 LAN)'
+        api: openai-completions
+        baseURL: 'http://127.0.0.1:4000/v1'
+        models:
+          - id: local-npu
+            name: 'Local L0 (NPU Always-On)'
+            contextWindow: 16384
+          - id: local-smart
+            name: 'Local L1 (iGPU On-Demand)'
+            contextWindow: 12288
+          - id: remote-gpu
+            name: 'Remote L2 (LAN GPU Offload)'
+            contextWindow: 32768
+
+- insert:
+    - id: win-ai-gateway-cockpit
+      name: 'dsh-win-ai-gateway'

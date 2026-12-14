@@ -1,0 +1,45 @@
+{
+  "host": "127.0.0.1",
+  "ports": { "primary": 4000, "legacy_compat": 0 },
+  "models_dir": "./models",
+  "gguf_models_dir": "./models/gguf",
+  "l0_npu": {
+    "id": "local-npu",
+    "npu_cw_model_dir": "./models/Qwen2.5-1.5B-Instruct-int4-sym-ov",
+    "model_dir_fallback_gpu": "./models/qwen2.5-1.5b-int4",
+    "npu_cache_dir": "./.cache/ov_npu_cache",
+    "npu_max_prompt_len": 1024,
+    "npu_min_response_len": 384,
+    "npu_generate_hint": "BEST_PERF",
+    "preferred_device": "NPU",
+    "fallback_device": "GPU",
+    "preload": false
+  },
+  "embedding": {
+    "id": "local-embed",
+    "model_dir": "./models/Qwen3-Embedding-0.6B-int4-cw-ov",
+    "device": "CPU",
+    "ttl_seconds": 120
+  },
+  "l1_igpu": {
+    "id": "local-smart",
+    "model_dir": "./models/llama-3.1-8b-instruct-ov-int4",
+    "device": "GPU",
+    "llama_swap_url": "http://127.0.0.1:4010",
+    "ttl_ac_seconds": 180,
+    "ttl_battery_seconds": 60,
+    "min_free_ram_gb": 6.0
+  },
+  "l2_remote": {
+    "id": "remote-gpu",
+    "endpoints": [
+      {
+        "name": "lan-gpu-node",
+        "base_url": "http://192.168.1.100:4000/v1",
+        "models_url": "http://192.168.1.100:4000/v1/models"
+      }
+    ],
+    "probe_interval_seconds": 15,
+    "probe_timeout_seconds": 1.2
+  }
+}
