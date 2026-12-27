@@ -80,3 +80,39 @@ these scripted timings cannot rank devices.
 
 14 Python tests passed including TCP timing before DONE, fragmented UTF-8,
 empty streams, timeout, route counters and endpoint restrictions.
+
+## Fixed arrival acceptance trace v1
+
+Use the Python environment from the setup above, from the repository root.
+Run each cap in a fresh process. Both replay the same 16 scheduled requests
+through the isolated synthetic TCP gateway. No live port option exists here.
+
+```powershell
+$env:PYTHONPATH="src"
+.cache/test/Scripts/python arrival.py --cap 4 > .cache/arrival4.json
+.cache/test/Scripts/python arrival.py --cap 8 > .cache/arrival8.json
+```
+
+TASKS and PLAN in arrival.py pin prompts, model aliases, answers, tier intent,
+offsets and budgets. All tasks are scheduled upfront. Only client dispatch
+is limited by the semaphore. peak counts occupied slots. Times use monotonic
+milliseconds from one origin. ready_ms marks scheduler wakeup. queue_ms
+includes wakeup lag and slot waiting from arrival_ms to dispatch_ms (or
+queue expiration). service_ttft_ms starts at dispatch and includes network
+and gateway waiting. ttft_ms starts at scheduled arrival. first_token_ms
+records first content even if a subsequent timeout prevents completion.
+completion_ms requires a valid stream through DONE. end_ms includes failures.
+
+on_time_correct_rate divides exact trimmed answers completed by deadline_ms
+(inclusive) by all scheduled attempts. Correct late results count for accuracy
+only. Wrong answers take precedence over lateness. A separate 3000 ms cutoff
+from arrival bounds queue and client waiting. Client timeout cannot guarantee
+server cancellation. See outcomes for queue_timeout, timeout, HTTP, transport,
+invalid_stream and incomplete failures. completion_only_e2e_ms uses nearest
+rank over completed responses including wrong and late answers, excluding
+errors. With no completions both percentiles are null and both rates zero.
+
+planned_route is intent. actual_route stays null without request correlation.
+observed_gateway_tiers is aggregate gateway telemetry at snapshot time and
+can omit unfinished work. Synthetic answers and scripted delays validate
+measurement only. No hardware performance, model quality or power measured.

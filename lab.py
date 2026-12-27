@@ -148,7 +148,7 @@ def payload(model, question):
                 stream=True, temperature=0, max_tokens=16)
 
 
-async def stream(client, model, question, start):
+async def stream(client, model, question, start, on_first=None):
     body = payload(model, question)
     first = None
     parts = []
@@ -174,6 +174,8 @@ async def stream(client, model, question, start):
             if content:
                 if first is None:
                     first = (perf_counter() - start) * 1000
+                    if on_first is not None:
+                        on_first(first)
                 parts.append(content)
     raise ValueError("incomplete SSE")
 
